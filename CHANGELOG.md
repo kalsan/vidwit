@@ -5,6 +5,21 @@ All notable changes to vidwit are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- An optional TLS client certificate for the LLM endpoint (`client_cert`
+  and `client_key` in `[llm]`, `--client-cert`/`--client-key`,
+  `VIDWIT_LLM_CLIENT_CERT`/`VIDWIT_LLM_CLIENT_KEY`), so vidwit can reach a
+  self-hosted model behind mutual TLS over the internet instead of only
+  through the LAN or a VPN. Unset, requests are made as before. A missing
+  or unreadable certificate fails at start-up, before any transcription.
+
+### Changed
+- The LLM provider is set up before transcription instead of after it, so a
+  missing Anthropic API key or certificate is reported at once rather than
+  after whisper has run.
+
 ## [1.5.0] - 2026-09-29
 
 ### Changed

@@ -125,6 +125,13 @@ def _build_parser() -> argparse.ArgumentParser:
     llm.add_argument("--model", dest="llm_model", default=None)
     llm.add_argument("--base-url", dest="llm_base_url", default=None,
                      help="OpenAI-compatible endpoint (e.g. http://localhost:1234/v1)")
+    llm.add_argument("--client-cert", dest="llm_client_cert", type=Path, default=None,
+                     metavar="PEM",
+                     help="TLS client certificate (PEM) for endpoints that require mTLS")
+    llm.add_argument("--client-key", dest="llm_client_key", type=Path, default=None,
+                     metavar="PEM",
+                     help="private key (PEM) for --client-cert; omit if the key is in "
+                          "the certificate file")
     llm.add_argument("--timeout", dest="llm_timeout", type=float, default=None,
                      help="HTTP timeout for LLM requests in seconds (default: 180 for "
                           "anthropic, where timeouts are retried; 600 for openai/lmstudio)")
@@ -205,6 +212,8 @@ def _make_config(args: argparse.Namespace) -> cfg_mod.Config:
     if args.llm_provider: llm = replace(llm, provider=args.llm_provider)
     if args.llm_model: llm = replace(llm, model=args.llm_model)
     if args.llm_base_url: llm = replace(llm, base_url=args.llm_base_url)
+    if args.llm_client_cert: llm = replace(llm, client_cert=args.llm_client_cert.expanduser())
+    if args.llm_client_key: llm = replace(llm, client_key=args.llm_client_key.expanduser())
     if args.llm_timeout is not None: llm = replace(llm, request_timeout=args.llm_timeout)
     if args.llm_thinking: llm = replace(llm, thinking=args.llm_thinking)
     if args.llm_extra_body:

@@ -6,6 +6,7 @@ import json
 import logging
 import mimetypes
 import random
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -70,6 +71,7 @@ def build(cfg: LLMConfig) -> Provider:
     p = cfg.provider.lower()
     if p == "dummy":
         return DummyProvider()
+    ssl_context = client_ssl_context(cfg.client_cert, cfg.client_key)
     if p == "anthropic":
         return AnthropicProvider(
             model=cfg.model or "claude-sonnet-5",
@@ -77,6 +79,7 @@ def build(cfg: LLMConfig) -> Provider:
             request_timeout=cfg.request_timeout if cfg.request_timeout is not None else _HOSTED_TIMEOUT,
             thinking=cfg.thinking,
             extra_body=dict(cfg.extra_body),
+            ssl_context=ssl_context,
         )
     if p in ("openai", "lmstudio", "openai-compat"):
         return OpenAICompatProvider(
@@ -85,8 +88,28 @@ def build(cfg: LLMConfig) -> Provider:
             api_key=cfg.api_key or "lm-studio",
             request_timeout=cfg.request_timeout if cfg.request_timeout is not None else _LOCAL_TIMEOUT,
             extra_body=dict(cfg.extra_body),
+            ssl_context=ssl_context,
         )
     raise ValueError(f"unknown llm provider: {cfg.provider}")
+
+
+def client_ssl_context(cert: Path | None, key: Path | None) -> ssl.SSLContext | None:
+    """TLS context that presents a client certificate (mTLS), or None when no
+    certificate is configured. The server is verified against the system CAs
+    as usual. Loaded once up front, so a wrong path fails before any work."""
+    if cert is None:
+        if key is not None:
+            raise ValueError("client_key is set but client_cert is not")
+        return None
+    ctx = ssl.create_default_context()
+    try:
+        ctx.load_cert_chain(certfile=cert, keyfile=key)
+    except (OSError, ssl.SSLError) as e:
+        raise RuntimeError(
+            f"cannot load TLS client certificate {cert}"
+            + (f" with key {key}" if key else "") + f": {e}"
+        ) from e
+    return ctx
 
 
 def _b64_image(path: Path) -> tuple[str, str]:
@@ -196,6 +219,7 @@ log = logging.getLogger("vidwit.llm")
 def _post_json(
     url: str, payload: dict, headers: dict,
     timeout: float = _LOCAL_TIMEOUT, retry_timeouts: bool = False,
+    ssl_context: ssl.SSLContext | None = None,
 ) -> dict:
     body = json.dumps(payload).encode("utf-8")
     for attempt in range(1, _RETRY_ATTEMPTS + 1):
@@ -205,7 +229,7 @@ def _post_json(
         req.add_header("Content-Type", "application/json")
         retry_after: float | None = None
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl_context) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
@@ -268,6 +292,7 @@ class AnthropicProvider:
         request_timeout: float = 600.0,
         thinking: str | None = None,
         extra_body: dict | None = None,
+        ssl_context: ssl.SSLContext | None = None,
     ):
         if not api_key:
             raise RuntimeError("anthropic provider needs api_key (ANTHROPIC_API_KEY)")
@@ -278,6 +303,7 @@ class AnthropicProvider:
         self.request_timeout = request_timeout
         self.thinking = thinking
         self.extra_body = extra_body or {}
+        self.ssl_context = ssl_context
 
     def vision_chat(self, req: ChunkRequest, max_output_tokens: int) -> tuple[str, Usage]:
         content: list[dict] = []
@@ -306,6 +332,7 @@ class AnthropicProvider:
         data = _post_json(
             self.API_URL, payload, headers,
             timeout=self.request_timeout, retry_timeouts=True,
+            ssl_context=self.ssl_context,
         )
         text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
         u = data.get("usage") or {}
@@ -327,12 +354,14 @@ class OpenAICompatProvider:
         api_key: str,
         request_timeout: float = 600.0,
         extra_body: dict | None = None,
+        ssl_context: ssl.SSLContext | None = None,
     ):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.request_timeout = request_timeout
         self.extra_body = extra_body or {}
+        self.ssl_context = ssl_context
 
     def vision_chat(self, req: ChunkRequest, max_output_tokens: int) -> tuple[str, Usage]:
         content: list[dict] = []
@@ -357,7 +386,7 @@ class OpenAICompatProvider:
         headers = {"Authorization": f"Bearer {self.api_key}"}
         data = _post_json(
             f"{self.base_url}/chat/completions", payload, headers,
-            timeout=self.request_timeout,
+            timeout=self.request_timeout, ssl_context=self.ssl_context,
         )
         u = data.get("usage") or {}
         choices = data.get("choices") or []

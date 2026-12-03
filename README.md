@@ -142,6 +142,24 @@ Four LLM providers are supported out of the box:
 | `lmstudio`  | Any OpenAI-compatible endpoint, such as LM Studio or vLLM.      |
 | `dummy`     | A no-network placeholder useful for offline testing; it emits stub chunks instead of calling a real model. |
 
+An OpenAI-compatible endpoint behind mutual TLS, which admits only
+clients that present a certificate from its CA, needs the client
+certificate and key as PEM files:
+
+```toml
+[llm]
+provider = "openai"
+base_url = "https://llm.example.com/v1"
+api_key = "..."
+client_cert = "~/.config/vidwit/client.pem"
+client_key = "~/.config/vidwit/client.key"   # omit if the key is in client.pem
+```
+
+The same can be set with `--client-cert`/`--client-key` or
+`VIDWIT_LLM_CLIENT_CERT`/`VIDWIT_LLM_CLIENT_KEY`. Without these settings
+nothing changes; the server certificate is checked against the system's
+trusted CAs either way.
+
 The starter templates ship inside the package at
 `vidwit/templates/`; `vidwit init` copies them out for you. A populated
 `./vidwit.toml` contains your API key and is excluded from version

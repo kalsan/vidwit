@@ -27,6 +27,13 @@ model = "claude-sonnet-5"
 max_output_tokens = 8192
 # request_timeout = 600              # seconds; raise for slow local models
 
+# TLS client certificate for endpoints behind mutual TLS (the server only
+# admits clients with a certificate from its CA). PEM files; client_key may
+# be omitted when the key is in the certificate file. The api_key is still
+# sent as usual.
+# client_cert = "~/.config/vidwit/client.pem"
+# client_key = "~/.config/vidwit/client.key"
+
 # Optional passthrough into the chat-completions request body. Useful
 # for vendor-specific knobs that vidwit doesn't model explicitly, such
 # as disabling chain-of-thought on Gemma 4 / Qwen 3 to speed responses.

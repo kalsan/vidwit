@@ -21,6 +21,8 @@ class LLMConfig:
     request_timeout: float | None = None    # seconds; None = provider default (anthropic 180, local 600)
     thinking: str | None = None             # anthropic: "off" | "adaptive"; None = model default
     extra_body: dict = field(default_factory=dict)  # merged into chat-completions payload
+    client_cert: Path | None = None         # PEM client certificate for mTLS endpoints
+    client_key: Path | None = None          # PEM private key; None = key is inside client_cert
 
 
 @dataclass(slots=True)
@@ -71,8 +73,15 @@ def from_env(base: Config | None = None) -> Config:
             max_output_tokens=int(
                 env.get("VIDWIT_LLM_MAX_OUTPUT_TOKENS", cfg.llm.max_output_tokens)
             ),
+            client_cert=_env_path("VIDWIT_LLM_CLIENT_CERT", cfg.llm.client_cert),
+            client_key=_env_path("VIDWIT_LLM_CLIENT_KEY", cfg.llm.client_key),
         ),
     )
+
+
+def _env_path(name: str, default: Path | None) -> Path | None:
+    value = os.environ.get(name)
+    return Path(value).expanduser() if value else default
 
 
 def from_file(path: Path, base: Config | None = None) -> Config:
@@ -129,6 +138,14 @@ def from_file(path: Path, base: Config | None = None) -> Config:
             ),
             thinking=llm_data.get("thinking", cfg.llm.thinking),
             extra_body=dict(eb) if isinstance(eb, dict) else {},
+            client_cert=(
+                Path(llm_data["client_cert"]).expanduser() if "client_cert" in llm_data
+                else cfg.llm.client_cert
+            ),
+            client_key=(
+                Path(llm_data["client_key"]).expanduser() if "client_key" in llm_data
+                else cfg.llm.client_key
+            ),
         ),
     )
 

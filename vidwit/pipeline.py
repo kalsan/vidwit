@@ -74,6 +74,9 @@ def run_one(video: Path, cfg: Config) -> Path:
     if out_path.exists() and not cfg.overwrite:
         raise FileExistsError(f"{out_path} exists (use --overwrite)")
 
+    # Before the slow steps, so a bad key or certificate path fails at once.
+    provider = llm.build(cfg.llm)
+
     layout = scratch.scratch_for(video, cfg.paths_temp)
     layout.ensure()
 
@@ -92,7 +95,6 @@ def run_one(video: Path, cfg: Config) -> Path:
     log.info("planned %d windows (%.1fs each, %.1fs overlap)",
              len(plan), cfg.window, cfg.overlap)
 
-    provider = llm.build(cfg.llm)
     system_prompt = _read_prompt(cfg)
     meta = llm.CaptureMeta(
         fps=cfg.fps,

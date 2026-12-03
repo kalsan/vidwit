@@ -149,6 +149,14 @@ def _build_parser() -> argparse.ArgumentParser:
              "--extra-body 'chat_template_kwargs={\"enable_thinking\":false}'",
     )
 
+    llm.add_argument(
+        "--header", dest="llm_headers", action="append", default=[],
+        metavar="'NAME: VALUE'",
+        help="extra HTTP header sent with every LLM request, e.g. for a gateway "
+             "in front of the model. Repeatable; overrides [llm.extra_headers]. "
+             "Example: --header 'X-Example-Option: value'",
+    )
+
     p.add_argument("--whisper-model", default=None,
                    help="whisper model name (tiny, base, small, medium, large-v3)")
     p.add_argument("--whisper-device", default=None, choices=["auto", "cpu", "cuda"])
@@ -219,6 +227,8 @@ def _make_config(args: argparse.Namespace) -> cfg_mod.Config:
     if args.llm_extra_body:
         merged = {**llm.extra_body, **_parse_extra_body(args.llm_extra_body)}
         llm = replace(llm, extra_body=merged)
+    if args.llm_headers:
+        llm = replace(llm, extra_headers={**llm.extra_headers, **_parse_headers(args.llm_headers)})
     cfg = replace(cfg, llm=llm)
 
     return cfg
@@ -253,6 +263,16 @@ def _parse_extra_body(items: list[str]) -> dict:
         except json.JSONDecodeError:
             parsed = val
         out[key] = parsed
+    return out
+
+
+def _parse_headers(items: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in items:
+        name, sep, value = raw.partition(":")
+        if not sep or not name.strip():
+            raise SystemExit(f"--header expects 'NAME: VALUE', got {raw!r}")
+        out[name.strip()] = value.strip()
     return out
 
 

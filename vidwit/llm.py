@@ -79,6 +79,7 @@ def build(cfg: LLMConfig) -> Provider:
             request_timeout=cfg.request_timeout if cfg.request_timeout is not None else _HOSTED_TIMEOUT,
             thinking=cfg.thinking,
             extra_body=dict(cfg.extra_body),
+            extra_headers=dict(cfg.extra_headers),
             ssl_context=ssl_context,
         )
     if p in ("openai", "lmstudio", "openai-compat"):
@@ -88,6 +89,7 @@ def build(cfg: LLMConfig) -> Provider:
             api_key=cfg.api_key or "lm-studio",
             request_timeout=cfg.request_timeout if cfg.request_timeout is not None else _LOCAL_TIMEOUT,
             extra_body=dict(cfg.extra_body),
+            extra_headers=dict(cfg.extra_headers),
             ssl_context=ssl_context,
         )
     raise ValueError(f"unknown llm provider: {cfg.provider}")
@@ -292,6 +294,7 @@ class AnthropicProvider:
         request_timeout: float = 600.0,
         thinking: str | None = None,
         extra_body: dict | None = None,
+        extra_headers: dict | None = None,
         ssl_context: ssl.SSLContext | None = None,
     ):
         if not api_key:
@@ -303,6 +306,7 @@ class AnthropicProvider:
         self.request_timeout = request_timeout
         self.thinking = thinking
         self.extra_body = extra_body or {}
+        self.extra_headers = extra_headers or {}
         self.ssl_context = ssl_context
 
     def vision_chat(self, req: ChunkRequest, max_output_tokens: int) -> tuple[str, Usage]:
@@ -328,6 +332,7 @@ class AnthropicProvider:
         headers = {
             "x-api-key": self.api_key,
             "anthropic-version": self.API_VERSION,
+            **self.extra_headers,
         }
         data = _post_json(
             self.API_URL, payload, headers,
@@ -354,6 +359,7 @@ class OpenAICompatProvider:
         api_key: str,
         request_timeout: float = 600.0,
         extra_body: dict | None = None,
+        extra_headers: dict | None = None,
         ssl_context: ssl.SSLContext | None = None,
     ):
         self.model = model
@@ -361,6 +367,7 @@ class OpenAICompatProvider:
         self.api_key = api_key
         self.request_timeout = request_timeout
         self.extra_body = extra_body or {}
+        self.extra_headers = extra_headers or {}
         self.ssl_context = ssl_context
 
     def vision_chat(self, req: ChunkRequest, max_output_tokens: int) -> tuple[str, Usage]:
@@ -383,7 +390,7 @@ class OpenAICompatProvider:
             ],
             **self.extra_body,
         }
-        headers = {"Authorization": f"Bearer {self.api_key}"}
+        headers = {"Authorization": f"Bearer {self.api_key}", **self.extra_headers}
         data = _post_json(
             f"{self.base_url}/chat/completions", payload, headers,
             timeout=self.request_timeout, ssl_context=self.ssl_context,

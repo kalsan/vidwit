@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   self-hosted model behind mutual TLS over the internet instead of only
   through the LAN or a VPN. Unset, requests are made as before. A missing
   or unreadable certificate fails at start-up, before any transcription.
+- Extra HTTP headers for every LLM request (`[llm.extra_headers]` or a
+  repeatable `--header 'Name: value'`), for gateways and proxies in front
+  of a model that are steered by request headers.
 
 ### Changed
 - The LLM provider is set up before transcription instead of after it, so a

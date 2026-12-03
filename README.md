@@ -160,6 +160,15 @@ The same can be set with `--client-cert`/`--client-key` or
 nothing changes; the server certificate is checked against the system's
 trusted CAs either way.
 
+Extra HTTP headers go into `[llm.extra_headers]` (or a repeatable
+`--header 'Name: value'`) and are sent with every LLM request, for a
+gateway or proxy in front of the model that is steered by request headers:
+
+```toml
+[llm.extra_headers]
+X-Example-Option = "value"
+```
+
 The starter templates ship inside the package at
 `vidwit/templates/`; `vidwit init` copies them out for you. A populated
 `./vidwit.toml` contains your API key and is excluded from version

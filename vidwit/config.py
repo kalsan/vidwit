@@ -21,6 +21,7 @@ class LLMConfig:
     request_timeout: float | None = None    # seconds; None = provider default (anthropic 180, local 600)
     thinking: str | None = None             # anthropic: "off" | "adaptive"; None = model default
     extra_body: dict = field(default_factory=dict)  # merged into chat-completions payload
+    extra_headers: dict = field(default_factory=dict)  # added to every LLM HTTP request
     client_cert: Path | None = None         # PEM client certificate for mTLS endpoints
     client_key: Path | None = None          # PEM private key; None = key is inside client_cert
 
@@ -124,6 +125,7 @@ def from_file(path: Path, base: Config | None = None) -> Config:
 
     llm_data = data.get("llm", {}) or {}
     eb = llm_data.get("extra_body") or {}
+    eh = llm_data.get("extra_headers") or {}
     cfg = replace(
         cfg,
         llm=LLMConfig(
@@ -138,6 +140,9 @@ def from_file(path: Path, base: Config | None = None) -> Config:
             ),
             thinking=llm_data.get("thinking", cfg.llm.thinking),
             extra_body=dict(eb) if isinstance(eb, dict) else {},
+            extra_headers=(
+                {str(k): str(v) for k, v in eh.items()} if isinstance(eh, dict) else {}
+            ),
             client_cert=(
                 Path(llm_data["client_cert"]).expanduser() if "client_cert" in llm_data
                 else cfg.llm.client_cert
